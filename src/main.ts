@@ -38,7 +38,10 @@ let syncState: SyncProgressPayload = {
 let toastMsg: string | null = null;
 let toastTimer: number | null = null;
 let showAddModal = false;
-let remoteDirs: string[] = [];
+let showDriveBrowser = false;
+let driveBrowserPath = "";
+let driveBrowserDirs: string[] = [];
+let driveBrowserError: string | null = null;
 let loadingRemoteDirs = false;
 
 // Modal draft state
@@ -245,13 +248,25 @@ async function pickLocalFolder() {
   }
 }
 
-async function loadDriveSubdirs() {
+async function openDriveBrowser(startPath?: string) {
+  showDriveBrowser = true;
+  driveBrowserPath = (startPath ?? draftRemote).trim().replace(/^\/+|\/+$/g, "");
+  await loadDriveSubdirs(driveBrowserPath);
+}
+
+async function loadDriveSubdirs(path: string) {
   loadingRemoteDirs = true;
+  driveBrowserError = null;
+  driveBrowserPath = path.trim().replace(/^\/+|\/+$/g, "");
   render();
   try {
-    remoteDirs = await invoke<string[]>("list_drive_folders", { path: "" });
-  } catch {
-    remoteDirs = [];
+    const dirs = await invoke<string[]>("list_drive_folders", {
+      path: driveBrowserPath,
+    });
+    driveBrowserDirs = dirs.sort((a, b) => a.localeCompare(b));
+  } catch (e) {
+    driveBrowserDirs = [];
+    driveBrowserError = String(e);
   }
   loadingRemoteDirs = false;
   render();
@@ -552,11 +567,11 @@ function renderSettingsTab(): string {
 
         <div>
           <label class="block font-medium mb-1">Sync-Intervall (Minuten)</label>
-          <select id="set-interval" class="px-3 py-2 rounded-xl" style="background:${pal.cardInner}; border: 1px solid ${pal.border}; color:${pal.text};">
+          <select id="set-interval" class="px-3 py-2 rounded-xl" style="background:${pal.cardInner}; border: 1px solid ${pal.border}; color:${pal.text}; color-scheme:${config.theme};">
             ${[5, 10, 15, 30, 60]
               .map(
                 (m) =>
-                  `<option value="${m}" ${config.intervalMinutes === m ? "selected" : ""}>Alle ${m} Minuten</option>`
+                  `<option value="${m}" style="background:${pal.cardInner}; color:${pal.text};" ${config.intervalMinutes === m ? "selected" : ""}>Alle ${m} Minuten</option>`
               )
               .join("")}
           </select>
@@ -601,10 +616,10 @@ function renderModal(): string {
             </div>
             <div>
               <label class="block mb-1" style="color:${pal.muted};">Icon</label>
-              <select id="m-icon" class="w-full px-2.5 py-2 rounded-xl" style="background:${pal.cardBg}; border: 1px solid ${pal.border}; color:${pal.text};">
-                <option value="folder" ${draftIcon === "folder" ? "selected" : ""}>Ordner</option>
-                <option value="camera" ${draftIcon === "camera" ? "selected" : ""}>Fotos</option>
-                <option value="film" ${draftIcon === "film" ? "selected" : ""}>Videos</option>
+              <select id="m-icon" class="w-full px-2.5 py-2 rounded-xl" style="background:${pal.cardBg}; border: 1px solid ${pal.border}; color:${pal.text}; color-scheme:${config.theme};">
+                <option value="folder" style="background:${pal.cardInner}; color:${pal.text};" ${draftIcon === "folder" ? "selected" : ""}>Ordner</option>
+                <option value="camera" style="background:${pal.cardInner}; color:${pal.text};" ${draftIcon === "camera" ? "selected" : ""}>Fotos</option>
+                <option value="film" style="background:${pal.cardInner}; color:${pal.text};" ${draftIcon === "film" ? "selected" : ""}>Videos</option>
               </select>
             </div>
           </div>
@@ -618,32 +633,19 @@ function renderModal(): string {
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1">
-              <label style="color:${pal.muted};">Zielordner in Google Drive (Meine Ablage)</label>
-              <button data-action="browse-remote" class="cursor-pointer font-medium" style="color:${pal.blue};">${loadingRemoteDirs ? "Lädt…" : "Drive-Ordner laden"}</button>
+            <label class="block mb-1" style="color:${pal.muted};">Zielordner in Google Drive (Meine Ablage)</label>
+            <div class="flex gap-2">
+              <input id="m-remote" type="text" value="${escapeHtml(draftRemote)}" placeholder="z. B. Photos/Post Edit" class="flex-1 px-3 py-2 rounded-xl font-mono" style="background:${pal.cardBg}; border: 1px solid ${pal.border}; color:${pal.text};" />
+              <button data-action="browse-remote" class="tactile px-3 py-2 rounded-xl font-medium cursor-pointer shrink-0" style="background:${pal.pillTrack}; color:${pal.blue};">Durchsuchen…</button>
             </div>
-            <input id="m-remote" type="text" value="${escapeHtml(draftRemote)}" placeholder="z. B. Photos/Post Edit" class="w-full px-3 py-2 rounded-xl font-mono" style="background:${pal.cardBg}; border: 1px solid ${pal.border}; color:${pal.text};" />
-            ${
-              remoteDirs.length > 0
-                ? `<div class="flex flex-wrap gap-1.5 mt-2">
-                    ${remoteDirs
-                      .slice(0, 10)
-                      .map(
-                        (d) =>
-                          `<button data-action="pick-remote" data-val="${escapeHtml(d)}" class="px-2 py-0.5 rounded-full text-xs cursor-pointer" style="background:${pal.pillTrack}; color:${pal.text};">${escapeHtml(d)}</button>`
-                      )
-                      .join("")}
-                   </div>`
-                : ""
-            }
           </div>
 
           <div>
             <label class="block mb-1" style="color:${pal.muted};">Sync-Richtung</label>
-            <select id="m-mode" class="w-full px-3 py-2 rounded-xl" style="background:${pal.cardBg}; border: 1px solid ${pal.border}; color:${pal.text};">
-              <option value="pc_to_drive" ${draftMode === "pc_to_drive" ? "selected" : ""}>PC → Drive (Upload / Backup)</option>
-              <option value="drive_to_pc" ${draftMode === "drive_to_pc" ? "selected" : ""}>Drive → PC (Download)</option>
-              <option value="bidirectional" ${draftMode === "bidirectional" ? "selected" : ""}>Bidirektional (Beide Richtungen)</option>
+            <select id="m-mode" class="w-full px-3 py-2 rounded-xl" style="background:${pal.cardBg}; border: 1px solid ${pal.border}; color:${pal.text}; color-scheme:${config.theme};">
+              <option value="pc_to_drive" style="background:${pal.cardInner}; color:${pal.text};" ${draftMode === "pc_to_drive" ? "selected" : ""}>PC → Drive (Upload / Backup)</option>
+              <option value="drive_to_pc" style="background:${pal.cardInner}; color:${pal.text};" ${draftMode === "drive_to_pc" ? "selected" : ""}>Drive → PC (Download)</option>
+              <option value="bidirectional" style="background:${pal.cardInner}; color:${pal.text};" ${draftMode === "bidirectional" ? "selected" : ""}>Bidirektional (Beide Richtungen)</option>
             </select>
           </div>
 
@@ -669,8 +671,103 @@ function renderModal(): string {
   `;
 }
 
+function renderDriveBrowserModal(): string {
+  if (!showDriveBrowser) return "";
+  const pal = p();
+  const segments = driveBrowserPath ? driveBrowserPath.split("/").filter(Boolean) : [];
+
+  const breadcrumbs = `
+    <div class="flex flex-wrap items-center gap-1 text-xs">
+      <button data-action="drive-nav" data-path="" class="px-2 py-1 rounded-lg font-medium cursor-pointer" style="background:${segments.length === 0 ? pal.blueSoft : pal.pillTrack}; color:${segments.length === 0 ? pal.blue : pal.text};">
+        Meine Ablage
+      </button>
+      ${segments
+        .map((seg, idx) => {
+          const subPath = segments.slice(0, idx + 1).join("/");
+          const isLast = idx === segments.length - 1;
+          return `
+            <span style="color:${pal.muted};">/</span>
+            <button data-action="drive-nav" data-path="${escapeHtml(subPath)}" class="px-2 py-1 rounded-lg font-medium cursor-pointer" style="background:${isLast ? pal.blueSoft : pal.pillTrack}; color:${isLast ? pal.blue : pal.text};">
+              ${escapeHtml(seg)}
+            </button>
+          `;
+        })
+        .join("")}
+    </div>
+  `;
+
+  return `
+    <div class="fixed inset-0 z-[60] flex items-center justify-center p-4" style="background: rgba(15,23,42,0.55); backdrop-filter: blur(4px);">
+      <div class="w-full max-w-lg rounded-3xl shadow-2xl p-5 flex flex-col gap-3.5 max-h-[82vh] toast-in" style="background:${pal.contentBg}; border: 1px solid ${pal.border}; color:${pal.text};">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            ${driveLogoSvg(18)}
+            <h2 class="text-sm font-semibold">Google Drive Ordner wählen</h2>
+          </div>
+          <button data-action="close-drive-browser" class="opacity-60 hover:opacity-100 cursor-pointer text-sm">✕</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pb-2" style="border-bottom: 1px solid ${pal.border};">
+          ${breadcrumbs}
+          ${
+            segments.length > 0
+              ? `<button data-action="drive-up" class="tactile px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer shrink-0" style="background:${pal.pillTrack}; color:${pal.text};">↑ Hoch</button>`
+              : ""
+          }
+        </div>
+
+        <div class="flex-1 min-h-[220px] max-h-[340px] overflow-y-auto rounded-2xl p-2 space-y-1" style="background:${pal.cardBg}; border: 1px solid ${pal.border};">
+          ${
+            loadingRemoteDirs
+              ? `<div class="py-12 text-center text-xs" style="color:${pal.muted};">Lade Ordner aus Google Drive…</div>`
+              : driveBrowserError
+                ? `<div class="p-3 rounded-xl text-xs" style="background:${pal.redSoft}; color:${pal.red};">
+                     Konnte Ordner nicht laden: ${escapeHtml(driveBrowserError)}
+                     <div class="mt-2">
+                       <button data-action="drive-nav" data-path="" class="px-2.5 py-1 rounded-full font-medium cursor-pointer" style="background:${pal.cardInner}; color:${pal.text};">Zurück zu Meine Ablage</button>
+                     </div>
+                   </div>`
+                : driveBrowserDirs.length === 0
+                  ? `<div class="py-12 text-center text-xs" style="color:${pal.muted};">Keine weiteren Unterordner in diesem Verzeichnis.</div>`
+                  : driveBrowserDirs
+                      .map((dir) => {
+                        const nextPath = driveBrowserPath
+                          ? `${driveBrowserPath}/${dir}`
+                          : dir;
+                        return `
+                          <button data-action="drive-nav" data-path="${escapeHtml(nextPath)}"
+                            class="tactile w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-left cursor-pointer"
+                            style="background:${pal.cardInner}; border: 1px solid ${pal.border}; color:${pal.text};">
+                            <span class="flex items-center gap-2.5 min-w-0">
+                              <svg class="w-4 h-4 shrink-0" style="color:${pal.blue};" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                              <span class="truncate font-medium">${escapeHtml(dir)}</span>
+                            </span>
+                            <span style="color:${pal.muted};">›</span>
+                          </button>
+                        `;
+                      })
+                      .join("")
+          }
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-xs font-mono truncate" style="color:${pal.muted};">
+            Ziel: Meine Ablage${driveBrowserPath ? `/${escapeHtml(driveBrowserPath)}` : "/"}
+          </span>
+          <div class="flex items-center gap-2 shrink-0">
+            <button data-action="close-drive-browser" class="tactile px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer" style="border: 1px solid ${pal.border};">Abbrechen</button>
+            <button data-action="confirm-drive-path" class="tactile px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer" style="background:#0b57d0; color:#ffffff;">Diesen Ordner wählen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
   const pal = p();
+  document.documentElement.style.colorScheme =
+    config.theme === "dark" ? "dark" : "light";
   const root = document.getElementById("app");
   if (!root) return;
 
@@ -772,6 +869,7 @@ function render() {
       </div>
 
       ${renderModal()}
+      ${renderDriveBrowserModal()}
 
       ${
         toastMsg
@@ -821,9 +919,19 @@ function bindEvents() {
       } else if (action === "pick-local") {
         pickLocalFolder();
       } else if (action === "browse-remote") {
-        loadDriveSubdirs();
-      } else if (action === "pick-remote" && el.dataset.val) {
-        draftRemote = el.dataset.val;
+        openDriveBrowser();
+      } else if (action === "close-drive-browser") {
+        showDriveBrowser = false;
+        render();
+      } else if (action === "drive-nav") {
+        loadDriveSubdirs(el.dataset.path ?? "");
+      } else if (action === "drive-up") {
+        const parts = driveBrowserPath.split("/").filter(Boolean);
+        parts.pop();
+        loadDriveSubdirs(parts.join("/"));
+      } else if (action === "confirm-drive-path") {
+        draftRemote = driveBrowserPath;
+        showDriveBrowser = false;
         render();
       } else if (action === "confirm-add") {
         submitAddFolder();
