@@ -903,26 +903,18 @@ async function setupListeners() {
       showToast("Synchronisation abgeschlossen");
       refreshEnvironment();
     }
-    render();
+    if (!showAddModal) render();
   });
 
   await listen<LogEntry>("sync-log", (e) => {
     logs.unshift(e.payload);
     if (logs.length > 80) logs.pop();
-    if (activeTab === "logs") render();
+    if (activeTab === "logs" && !showAddModal) render();
   });
 
   await listen<AppConfig>("config-updated", (e) => {
     config = e.payload;
-    render();
-  });
-
-  await listen("tray-sync-now", () => {
-    triggerSyncAll();
-  });
-
-  await listen("tray-toggle-pause", () => {
-    togglePause();
+    if (!showAddModal) render();
   });
 }
 

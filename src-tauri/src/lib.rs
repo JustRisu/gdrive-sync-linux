@@ -8,6 +8,7 @@ use rclone::{check_rclone_env, get_drive_quota, list_remote_dirs, run_folder_syn
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -61,7 +62,28 @@ async fn push_log(app: &AppHandle, state: &AppState, level: &str, msg: impl Into
     let _ = app.emit("sync-log", entry);
 }
 
-async fn perform_sync_batch(app: AppHandle, state: Arc<AppState>, only_folder_id: Option<String>) {
+pub async fn toggle_pause_internal(app: AppHandle, state: Arc<AppState>) {
+    let cfg = {
+        let mut cfg = state.config.lock().await;
+        cfg.paused = !cfg.paused;
+        let _ = save_config(&cfg);
+        cfg.clone()
+    };
+    let _ = app.emit("config-updated", cfg.clone());
+    push_log(
+        &app,
+        &state,
+        if cfg.paused { "warn" } else { "ok" },
+        if cfg.paused {
+            "Alle Syncs pausiert"
+        } else {
+            "Sync fortgesetzt"
+        },
+    )
+    .await;
+}
+
+pub async fn perform_sync_batch(app: AppHandle, state: Arc<AppState>, only_folder_id: Option<String>) {
     {
         let mut is_syncing = state.syncing.lock().await;
         if *is_syncing {
@@ -124,14 +146,16 @@ async fn perform_sync_batch(app: AppHandle, state: Arc<AppState>, only_folder_id
         let app_clone = app.clone();
         let fid = folder.id.clone();
         let fname = folder.name.clone();
-        let outcome = run_folder_sync(&remote, folder, move |line| {
+        let outcome = run_folder_sync(&remote, folder, move |line, pct| {
+            let folder_pct = pct.unwrap_or(50) as usize;
+            let overall = ((idx * 100 + folder_pct) / total).clamp(5, 99) as u8;
             let _ = app_clone.emit(
                 "sync-progress",
                 SyncProgressPayload {
                     syncing: true,
                     active_folder_id: Some(fid.clone()),
                     active_folder_name: Some(fname.clone()),
-                    progress_percent: ((idx * 100 + 50) / total).min(95) as u8,
+                    progress_percent: overall,
                     status_line: line,
                 },
             );
@@ -159,7 +183,14 @@ async fn perform_sync_batch(app: AppHandle, state: Arc<AppState>, only_folder_id
         if outcome.success {
             push_log(&app, &state, "ok", outcome.message).await;
         } else {
-            push_log(&app, &state, "error", format!("{}: {}", folder.name, outcome.message)).await;
+            let err_msg = format!("{}: {}", folder.name, outcome.message);
+            push_log(&app, &state, "error", err_msg.clone()).await;
+            let _ = app
+                .notification()
+                .builder()
+                .title("DriveSync – Sync-Fehler")
+                .body(&err_msg)
+                .show();
         }
     }
 

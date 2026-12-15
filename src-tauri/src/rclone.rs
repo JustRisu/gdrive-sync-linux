@@ -119,21 +119,36 @@ pub async fn list_remote_dirs(remote: &str, path: &str) -> Result<Vec<String>, S
     Ok(dirs)
 }
 
+/// Extracts transfer percentage (0..=100) from an `rclone --stats-one-line` status line.
+pub fn parse_rclone_percent(line: &str) -> Option<u8> {
+    for token in line.split(|c: char| c.is_whitespace() || c == ',') {
+        if let Some(num) = token.strip_suffix('%') {
+            if let Ok(val) = num.parse::<u8>() {
+                return Some(val.min(100));
+            }
+        }
+    }
+    None
+}
+
 pub async fn run_folder_sync<F>(
     remote: &str,
     folder: &SyncFolder,
     mut on_line: F,
 ) -> SyncOutcome
 where
-    F: FnMut(String),
+    F: FnMut(String, Option<u8>),
 {
-    if let Err(err) = verify_mount_safety(&folder.local_path) {
-        return SyncOutcome {
-            success: false,
-            message: err,
-            initialized_bisync: folder.bisync_initialized,
-        };
-    }
+    let local_expanded = match verify_mount_safety(&folder.local_path) {
+        Ok(p) => p,
+        Err(err) => {
+            return SyncOutcome {
+                success: false,
+                message: err,
+                initialized_bisync: folder.bisync_initialized,
+            };
+        }
+    };
 
     let remote_clean = folder.remote_path.trim().trim_matches('/');
     let remote_spec = format!("{remote}:{remote_clean}");
@@ -144,17 +159,24 @@ where
     match folder.mode {
         SyncMode::PcToDrive => {
             args.push(if folder.propagate_delete { "sync" } else { "copy" }.to_string());
-            args.push(folder.local_path.clone());
+            args.push(local_expanded);
             args.push(remote_spec);
         }
         SyncMode::DriveToPc => {
             args.push(if folder.propagate_delete { "sync" } else { "copy" }.to_string());
             args.push(remote_spec);
-            args.push(folder.local_path.clone());
+            args.push(local_expanded);
         }
         SyncMode::Bidirectional => {
+            // Ensure remote folder exists before bisync so first-run doesn't fail
+            if !remote_clean.is_empty() {
+                let _ = Command::new("rclone")
+                    .args(["mkdir", &remote_spec])
+                    .output()
+                    .await;
+            }
             args.push("bisync".to_string());
-            args.push(folder.local_path.clone());
+            args.push(local_expanded);
             args.push(remote_spec);
             args.push("--resilient".to_string());
             args.push("--recover".to_string());
@@ -166,7 +188,7 @@ where
     }
 
     args.extend([
-        "--stats=2s".to_string(),
+        "--stats=1s".to_string(),
         "--stats-one-line".to_string(),
         "--verbose=1".to_string(),
         "--exclude".to_string(),
@@ -201,7 +223,8 @@ where
                 if trimmed.contains("ERROR") || trimmed.contains("Failed") {
                     last_err_line = trimmed.clone();
                 }
-                on_line(trimmed);
+                let pct = parse_rclone_percent(&trimmed);
+                on_line(trimmed, pct);
             }
         }
     }
@@ -226,5 +249,17 @@ where
             message: format!("Fehler beim Warten auf rclone: {e}"),
             initialized_bisync: folder.bisync_initialized,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_rclone_stats_percent() {
+        let line = "2026/12/15 20:55:00 INFO  :  123.4 MiB / 400 MiB, 31%, 14.2 MiB/s, ETA 19s";
+        assert_eq!(parse_rclone_percent(line), Some(31));
+        assert_eq!(parse_rclone_percent("INFO: Starting sync"), None);
     }
 }

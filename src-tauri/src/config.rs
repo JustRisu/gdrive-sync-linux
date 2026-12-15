@@ -115,35 +115,79 @@ pub fn set_linux_autostart(enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Expands a leading `~` or `~/` to the current user's home directory.
+pub fn expand_tilde(path: &str) -> String {
+    let trimmed = path.trim();
+    if trimmed == "~" {
+        return dirs::home_dir()
+            .map(|h| h.display().to_string())
+            .unwrap_or_else(|| trimmed.to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        if let Some(home) = dirs::home_dir() {
+            return home.join(rest).display().to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
 /// Checks if a path under /mnt or /media appears to be mounted before syncing.
-pub fn verify_mount_safety(local_path: &str) -> Result<(), String> {
-    let p = Path::new(local_path);
+pub fn verify_mount_safety(local_path: &str) -> Result<String, String> {
+    let expanded = expand_tilde(local_path);
+    let p = Path::new(&expanded);
     if !p.exists() {
-        return Err(format!("Lokaler Ordner existiert nicht: {local_path}"));
+        return Err(format!("Lokaler Ordner existiert nicht: {expanded}"));
     }
     if !p.is_dir() {
-        return Err(format!("Pfad ist kein Ordner: {local_path}"));
+        return Err(format!("Pfad ist kein Ordner: {expanded}"));
     }
 
     // Extra safety for external/secondary mounts under /mnt/<mount> or /media/<user>/<mount>
-    if local_path.starts_with("/mnt/") || local_path.starts_with("/media/") {
+    if expanded.starts_with("/mnt/") || expanded.starts_with("/media/") {
         if let Ok(mounts) = fs::read_to_string("/proc/mounts") {
             let is_mounted = mounts.lines().any(|line| {
                 let mut parts = line.split_whitespace();
                 let _dev = parts.next();
                 if let Some(mp) = parts.next() {
-                    mp != "/" && (local_path == mp || local_path.starts_with(&format!("{mp}/")))
+                    mp != "/" && (expanded == mp || expanded.starts_with(&format!("{mp}/")))
                 } else {
                     false
                 }
             });
             if !is_mounted {
                 return Err(format!(
-                    "Sicherheitsstopp: Laufwerk für '{local_path}' ist aktuell nicht eingehängt."
+                    "Sicherheitsstopp: Laufwerk für '{expanded}' ist aktuell nicht eingehängt."
                 ));
             }
         }
     }
 
-    Ok(())
+    Ok(expanded)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expands_tilde_prefix() {
+        let out = expand_tilde("~/Documents");
+        assert!(!out.starts_with("~/"));
+        assert!(out.ends_with("Documents"));
+        assert_eq!(expand_tilde("/tmp/test"), "/tmp/test");
+    }
+
+    #[test]
+    fn rejects_missing_directory() {
+        let res = verify_mount_safety("/nonexistent_drivesync_test_dir_12345");
+        assert!(res.is_err());
+    }
+
+    #[test]
+    fn default_config_is_clean() {
+        let cfg = AppConfig::default();
+        assert_eq!(cfg.remote_name, "gdrive");
+        assert!(cfg.folders.is_empty());
+        assert!(!cfg.paused);
+    }
 }

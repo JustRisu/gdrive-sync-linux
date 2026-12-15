@@ -1,7 +1,9 @@
+use crate::{perform_sync_batch, toggle_pause_internal, AppState};
+use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager,
+    AppHandle, Manager,
 };
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -25,10 +27,18 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 }
             }
             "sync_now" => {
-                let _ = app.emit("tray-sync-now", ());
+                let app_handle = app.clone();
+                let state = Arc::clone(&app.state::<Arc<AppState>>());
+                tauri::async_runtime::spawn(async move {
+                    perform_sync_batch(app_handle, state, None).await;
+                });
             }
             "toggle_pause" => {
-                let _ = app.emit("tray-toggle-pause", ());
+                let app_handle = app.clone();
+                let state = Arc::clone(&app.state::<Arc<AppState>>());
+                tauri::async_runtime::spawn(async move {
+                    toggle_pause_internal(app_handle, state).await;
+                });
             }
             "quit" => {
                 app.exit(0);
