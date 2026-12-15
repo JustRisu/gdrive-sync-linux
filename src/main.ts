@@ -1,5 +1,4 @@
 import "./style.css";
-import logoUrl from "./assets/logo.png";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
@@ -141,8 +140,21 @@ function showToast(msg: string) {
   render();
 }
 
-function driveLogoSvg(size = 22): string {
-  return `<img src="${logoUrl}" width="${size}" height="${size}" alt="DriveSync" class="object-contain shrink-0" />`;
+function driveLogoSvg(size = 24): string {
+  return `
+    <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision" class="shrink-0">
+      <!-- Blue left-top arc -->
+      <path d="M16 28 L25.5 13.5 C28.5 9 35.5 9 38.5 13.5" stroke="#4285f4" stroke-width="8.5" stroke-linecap="round"/>
+      <!-- Red top-right arrow -->
+      <path d="M31 11.5 C36 9.5 41 11.5 44 16.5 L49.5 26" stroke="#ea4335" stroke-width="8.5" stroke-linecap="round"/>
+      <path d="M40.5 26.5 L51.5 30 L54 18.5 Z" fill="#ea4335"/>
+      <!-- Green right-bottom arc -->
+      <path d="M51 35 L54.5 41 C57 45.5 53.8 51 48.5 51 H33" stroke="#34a853" stroke-width="8.5" stroke-linecap="round"/>
+      <!-- Yellow bottom-left arrow -->
+      <path d="M33 51 H15.5 C10.2 51 7 45.5 9.5 41 L14.5 32.5" stroke="#fbbc04" stroke-width="8.5" stroke-linecap="round"/>
+      <path d="M6.5 31.5 L18 28 L19.5 39.5 Z" fill="#fbbc04"/>
+    </svg>
+  `;
 }
 
 function folderIcon(type: string) {
@@ -814,9 +826,10 @@ function render() {
         <aside class="col-span-3 p-4 flex flex-col justify-between gap-4 overflow-y-auto" style="background:${pal.sidebarBg};">
           <div class="space-y-4">
             <button data-action="open-add" class="tactile inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer" style="background:${pal.fabBg}; color:${pal.text}; box-shadow:${pal.fabShadow};">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke-width="2.5">
-                <path d="M12 5v14" stroke="#ea4335" stroke-linecap="round"/>
-                <path d="M5 12h14" stroke="#4285f4" stroke-linecap="round"/>
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" shape-rendering="crispEdges" class="shrink-0">
+                <rect x="9" y="3" width="2" height="14" rx="1" fill="#ea4335"/>
+                <rect x="3" y="9" width="14" height="2" rx="1" fill="#4285f4"/>
+                <rect x="9" y="9" width="2" height="2" fill="#34a853"/>
               </svg>
               <span>Ordner hinzufügen</span>
             </button>
