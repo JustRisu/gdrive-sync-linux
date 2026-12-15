@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="DriveSync Logo" width="96" />
+</p>
+
 # DriveSync (`gdrive-sync-linux`)
 
 A lightweight, native **Google Drive Sync GUI for Linux** built with **Tauri v2 (Rust)** and powered by **`rclone`**.
