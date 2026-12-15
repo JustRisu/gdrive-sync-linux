@@ -19,6 +19,7 @@ export interface AppConfig {
   remoteName: string;
   intervalMinutes: number;
   theme: "light" | "dark" | string;
+  language: "de" | "en" | string;
   autostart: boolean;
   paused: boolean;
   folders: SyncFolder[];

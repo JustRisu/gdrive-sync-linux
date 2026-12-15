@@ -14,7 +14,7 @@ A lightweight, native **Google Drive Sync GUI for Linux** built with **Tauri v2 
   - **Bidirectional** (`rclone bisync` with `--resilient --recover`)
 - **Native Linux System Tray** (KDE Plasma / StatusNotifierItem compatible) with Close-to-Tray background scheduling
 - **Mount Safety Guard:** Skips syncing folders on unmounted external drives (`/mnt/...`, `/media/...`) to prevent accidental deletions
-- **Google Drive Studio UI:** Light & Dark mode, live sync progress, storage quota bar, and activity log
+- **Google Drive Studio UI:** Light & Dark mode, English & German language switcher, live sync progress, Drive subfolder browser, storage quota bar, and activity log
 - **Privacy First:** All user configuration lives strictly in `~/.config/gdrive-sync-linux/config.json` and `rclone`'s local config. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Prerequisites (Linux / Arch / CachyOS)

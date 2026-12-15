@@ -346,6 +346,7 @@ async fn update_settings(
     remote_name: Option<String>,
     interval_minutes: Option<u64>,
     theme: Option<String>,
+    language: Option<String>,
     paused: Option<bool>,
     autostart: Option<bool>,
 ) -> Result<AppConfig, String> {
@@ -358,6 +359,9 @@ async fn update_settings(
     }
     if let Some(t) = theme {
         cfg.theme = t;
+    }
+    if let Some(l) = language {
+        cfg.language = l;
     }
     if let Some(p) = paused {
         cfg.paused = p;

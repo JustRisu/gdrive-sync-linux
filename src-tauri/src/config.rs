@@ -31,12 +31,18 @@ pub struct SyncFolder {
     pub bisync_initialized: bool,
 }
 
+fn default_language() -> String {
+    "en".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
     pub remote_name: String,
     pub interval_minutes: u64,
     pub theme: String,
+    #[serde(default = "default_language")]
+    pub language: String,
     pub autostart: bool,
     pub paused: bool,
     pub folders: Vec<SyncFolder>,
@@ -48,6 +54,7 @@ impl Default for AppConfig {
             remote_name: "gdrive".to_string(),
             interval_minutes: 10,
             theme: "light".to_string(),
+            language: default_language(),
             autostart: false,
             paused: false,
             folders: Vec::new(),
