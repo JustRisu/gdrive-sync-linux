@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+src-tauri/target/
+
+# Secrets & local user configs (NEVER commit)
+.env
+.env.*
+*.local
+rclone.conf
+config.json
+credentials.json
+client_secret*.json
+*.pem
+*.key
+*.token
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/

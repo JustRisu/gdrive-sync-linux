@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes flowRight {
+  0% {
+    left: 4%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: 88%;
+    opacity: 0;
+  }
+}
+
+@keyframes flowLeft {
+  0% {
+    left: 88%;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: 4%;
+    opacity: 0;
+  }
+}
+
+@keyframes flowBi {
+  0% {
+    left: 6%;
+  }
+  50% {
+    left: 84%;
+  }
+  100% {
+    left: 6%;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes toastIn {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulseDot {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.spin-slow {
+  animation: spinSlow 1.1s linear infinite;
+}
+.packet-right {
+  animation: flowRight 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.packet-left {
+  animation: flowLeft 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.packet-bi {
+  animation: flowBi 1.9s ease-in-out infinite;
+}
+.pulse-dot {
+  animation: pulseDot 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+.toast-in {
+  animation: toastIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.shimmer-bar {
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.tactile {
+  transition: transform 0.12s ease, background-color 0.15s ease,
+    border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tactile:active {
+  transform: scale(0.97);
+}
+.card-lift {
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.card-lift:hover {
+  transform: translateY(-1px);
+}
