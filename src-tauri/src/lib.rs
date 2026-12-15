@@ -131,6 +131,19 @@ pub async fn perform_sync_batch(app: AppHandle, state: Arc<AppState>, only_folde
     push_log(&app, &state, "info", format!("Starte Sync für {total} Ordner…")).await;
 
     for (idx, folder) in folders_to_run.iter().enumerate() {
+        // Clear any previous error immediately when a sync/resync begins
+        {
+            let mut cfg = state.config.lock().await;
+            if let Some(target) = cfg.folders.iter_mut().find(|f| f.id == folder.id) {
+                if target.last_error.is_some() || target.last_status == "error" {
+                    target.last_error = None;
+                    target.last_status = "syncing".to_string();
+                    let _ = save_config(&cfg);
+                    let _ = app.emit("config-updated", cfg.clone());
+                }
+            }
+        }
+
         let base_pct = ((idx * 100) / total) as u8;
         let _ = app.emit(
             "sync-progress",
