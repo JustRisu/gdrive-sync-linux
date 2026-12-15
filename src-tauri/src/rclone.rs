@@ -131,6 +131,18 @@ pub fn parse_rclone_percent(line: &str) -> Option<u8> {
     None
 }
 
+/// Extracts the lock file path from an `rclone bisync` "prior lock file found: <path>" error.
+fn extract_stale_lock_path(line: &str) -> Option<String> {
+    let marker = "prior lock file found:";
+    let idx = line.find(marker)?;
+    let path = line[idx + marker.len()..].trim();
+    if path.ends_with(".lck") && !path.is_empty() {
+        Some(path.to_string())
+    } else {
+        None
+    }
+}
+
 pub async fn run_folder_sync<F>(
     remote: &str,
     folder: &SyncFolder,
@@ -180,6 +192,8 @@ where
             args.push(remote_spec);
             args.push("--resilient".to_string());
             args.push("--recover".to_string());
+            args.push("--max-lock".to_string());
+            args.push("15m".to_string());
             if !folder.bisync_initialized {
                 args.push("--resync".to_string());
                 needs_resync = true;
@@ -188,6 +202,8 @@ where
     }
 
     args.extend([
+        "--color".to_string(),
+        "NEVER".to_string(),
         "--stats=1s".to_string(),
         "--stats-one-line".to_string(),
         "--verbose=1".to_string(),
@@ -197,58 +213,86 @@ where
         ".DS_Store".to_string(),
     ]);
 
-    let child = Command::new("rclone")
-        .args(&args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
+    for attempt in 0..2 {
+        let child = Command::new("rclone")
+            .args(&args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn();
 
-    let mut child = match child {
-        Ok(c) => c,
-        Err(e) => {
-            return SyncOutcome {
-                success: false,
-                message: format!("Konnte rclone nicht starten: {e}"),
-                initialized_bisync: folder.bisync_initialized,
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => {
+                return SyncOutcome {
+                    success: false,
+                    message: format!("Konnte rclone nicht starten: {e}"),
+                    initialized_bisync: folder.bisync_initialized,
+                }
+            }
+        };
+
+        let mut last_err_line = String::new();
+        let mut stale_lock: Option<String> = None;
+
+        if let Some(stderr) = child.stderr.take() {
+            let mut reader = BufReader::new(stderr).lines();
+            while let Ok(Some(line)) = reader.next_line().await {
+                let trimmed = line.trim().to_string();
+                if !trimmed.is_empty() {
+                    if let Some(lck) = extract_stale_lock_path(&trimmed) {
+                        stale_lock = Some(lck);
+                    }
+                    if trimmed.contains("ERROR") || trimmed.contains("Failed") {
+                        last_err_line = trimmed.clone();
+                    }
+                    let pct = parse_rclone_percent(&trimmed);
+                    on_line(trimmed, pct);
+                }
             }
         }
-    };
 
-    let mut last_err_line = String::new();
-    if let Some(stderr) = child.stderr.take() {
-        let mut reader = BufReader::new(stderr).lines();
-        while let Ok(Some(line)) = reader.next_line().await {
-            let trimmed = line.trim().to_string();
-            if !trimmed.is_empty() {
-                if trimmed.contains("ERROR") || trimmed.contains("Failed") {
-                    last_err_line = trimmed.clone();
+        match child.wait().await {
+            Ok(status) if status.success() => {
+                return SyncOutcome {
+                    success: true,
+                    message: format!("{} erfolgreich synchronisiert", folder.name),
+                    initialized_bisync: folder.bisync_initialized || needs_resync,
+                };
+            }
+            Ok(status) => {
+                // Auto-recover once from a stale bisync lock left by an abrupt restart
+                if attempt == 0 {
+                    if let Some(lck_path) = stale_lock {
+                        if std::fs::remove_file(&lck_path).is_ok() {
+                            on_line("Verwaiste Lock-Datei bereinigt, starte Sync erneut…".to_string(), None);
+                            continue;
+                        }
+                    }
                 }
-                let pct = parse_rclone_percent(&trimmed);
-                on_line(trimmed, pct);
+                return SyncOutcome {
+                    success: false,
+                    message: if last_err_line.is_empty() {
+                        format!("rclone beendet mit Code {:?}", status.code())
+                    } else {
+                        last_err_line
+                    },
+                    initialized_bisync: folder.bisync_initialized,
+                };
+            }
+            Err(e) => {
+                return SyncOutcome {
+                    success: false,
+                    message: format!("Fehler beim Warten auf rclone: {e}"),
+                    initialized_bisync: folder.bisync_initialized,
+                };
             }
         }
     }
 
-    match child.wait().await {
-        Ok(status) if status.success() => SyncOutcome {
-            success: true,
-            message: format!("{} erfolgreich synchronisiert", folder.name),
-            initialized_bisync: folder.bisync_initialized || needs_resync,
-        },
-        Ok(status) => SyncOutcome {
-            success: false,
-            message: if last_err_line.is_empty() {
-                format!("rclone beendet mit Code {:?}", status.code())
-            } else {
-                last_err_line
-            },
-            initialized_bisync: folder.bisync_initialized,
-        },
-        Err(e) => SyncOutcome {
-            success: false,
-            message: format!("Fehler beim Warten auf rclone: {e}"),
-            initialized_bisync: folder.bisync_initialized,
-        },
+    SyncOutcome {
+        success: false,
+        message: "Sync abgebrochen".to_string(),
+        initialized_bisync: folder.bisync_initialized,
     }
 }
 
@@ -261,5 +305,14 @@ mod tests {
         let line = "2026/12/15 20:55:00 INFO  :  123.4 MiB / 400 MiB, 31%, 14.2 MiB/s, ETA 19s";
         assert_eq!(parse_rclone_percent(line), Some(31));
         assert_eq!(parse_rclone_percent("INFO: Starting sync"), None);
+    }
+
+    #[test]
+    fn extracts_stale_lock_from_bisync_notice() {
+        let line = "2026/12/15 21:45:44 NOTICE: Failed to bisync: prior lock file found: /tmp/test..gdrive.lck";
+        assert_eq!(
+            extract_stale_lock_path(line),
+            Some("/tmp/test..gdrive.lck".to_string())
+        );
     }
 }
