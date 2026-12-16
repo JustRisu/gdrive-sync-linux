@@ -131,6 +131,31 @@ pub fn parse_rclone_percent(line: &str) -> Option<u8> {
     None
 }
 
+/// Counts regular files directly or recursively in a directory, stopping early once `limit` is exceeded.
+fn count_files_up_to(dir: &str, limit: usize) -> usize {
+    let mut count = 0;
+    let mut stack = vec![std::path::PathBuf::from(dir)];
+    while let Some(current) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(current) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                stack.push(entry.path());
+            } else if ft.is_file() {
+                count += 1;
+                if count > limit {
+                    return count;
+                }
+            }
+        }
+    }
+    count
+}
+
 /// Extracts the lock file path from an `rclone bisync` "prior lock file found: <path>" error.
 fn extract_stale_lock_path(line: &str) -> Option<String> {
     let marker = "prior lock file found:";
@@ -167,6 +192,8 @@ where
 
     let mut args: Vec<String> = Vec::new();
     let mut needs_resync = false;
+
+    let local_file_count = count_files_up_to(&local_expanded, 6);
 
     match folder.mode {
         SyncMode::PcToDrive => {
@@ -233,6 +260,7 @@ where
 
         let mut last_err_line = String::new();
         let mut stale_lock: Option<String> = None;
+        let mut all_files_changed = false;
 
         if let Some(stderr) = child.stderr.take() {
             let mut reader = BufReader::new(stderr).lines();
@@ -241,6 +269,9 @@ where
                 if !trimmed.is_empty() {
                     if let Some(lck) = extract_stale_lock_path(&trimmed) {
                         stale_lock = Some(lck);
+                    }
+                    if trimmed.contains("all files were changed") {
+                        all_files_changed = true;
                     }
                     if trimmed.contains("ERROR") || trimmed.contains("Failed") {
                         last_err_line = trimmed.clone();
@@ -260,13 +291,18 @@ where
                 };
             }
             Ok(status) => {
-                // Auto-recover once from a stale bisync lock left by an abrupt restart
+                // Auto-recover once from a stale bisync lock or small-folder "all files were changed" guard
                 if attempt == 0 {
                     if let Some(lck_path) = stale_lock {
                         if std::fs::remove_file(&lck_path).is_ok() {
                             on_line("Verwaiste Lock-Datei bereinigt, starte Sync erneut…".to_string(), None);
                             continue;
                         }
+                    }
+                    if all_files_changed && local_file_count <= 5 && !args.iter().any(|a| a == "--force") {
+                        args.push("--force".to_string());
+                        on_line("Kleiner Ordner vollständig geändert, wiederhole Sync mit --force…".to_string(), None);
+                        continue;
                     }
                 }
                 return SyncOutcome {
