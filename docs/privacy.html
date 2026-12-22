@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy: DriveSync (gdrive-sync-linux)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fafafa;
+      --fg: #18181b;
+      --muted: #52525b;
+      --border: #e4e4e7;
+      --accent: #1a73e8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111113;
+        --fg: #f4f4f5;
+        --muted: #a1a1aa;
+        --border: #27272a;
+        --accent: #8ab4f8;
+      }
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 4rem 1.5rem;
+    }
+    h1 {
+      font-size: 1.9rem;
+      line-height: 1.2;
+      margin: 0 0 0.5rem;
+    }
+    .updated {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin: 0 0 2rem;
+    }
+    h2 {
+      font-size: 1.15rem;
+      margin: 2rem 0 0.5rem;
+    }
+    p, li {
+      color: var(--muted);
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    nav {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy: DriveSync (gdrive-sync-linux)</h1>
+    <p class="updated">Last updated: December 2026</p>
+
+    <h2>1. Overview</h2>
+    <p>DriveSync is a local desktop application for Linux that provides a graphical user interface for synchronizing local folders with Google Drive using <code>rclone</code>. It follows a strict local-first, zero-telemetry architecture.</p>
+
+    <h2>2. Data Collection and Telemetry</h2>
+    <ul>
+      <li><strong>No developer servers:</strong> DriveSync does not operate backend servers and does not transmit user data, files, metadata, usage statistics, or crash reports to the developer or any third party.</li>
+      <li><strong>No analytics or tracking:</strong> DriveSync contains no analytics, advertising, or tracking SDKs.</li>
+    </ul>
+
+    <h2>3. How Google User Data Is Used</h2>
+    <p>When you connect your Google account via <code>rclone</code>, DriveSync accesses the Google Drive API (<code>https://www.googleapis.com/auth/drive</code>) exclusively from your local machine to perform the actions you configure:</p>
+    <ul>
+      <li><strong>Storage quota:</strong> Reading available and used Google Drive storage space to display the storage bar in the app.</li>
+      <li><strong>Folder listing:</strong> Listing folders in your Google Drive so you can choose sync targets.</li>
+      <li><strong>File synchronization:</strong> Uploading, downloading, or bidirectionally synchronizing files between the local folders and Google Drive folders you select.</li>
+    </ul>
+    <p>All communication happens directly between your computer and Google's official API servers over encrypted HTTPS connections.</p>
+
+    <h2>4. Data Storage and Security</h2>
+    <ul>
+      <li>App configuration (folder paths, sync directions, UI preferences) is stored exclusively locally at <code>~/.config/gdrive-sync-linux/config.json</code>.</li>
+      <li>OAuth credentials and tokens are managed and stored exclusively locally by <code>rclone</code> at <code>~/.config/rclone/rclone.conf</code>.</li>
+      <li>DriveSync does not share, transfer, or sell Google user data to any third parties.</li>
+    </ul>
+
+    <h2>5. Revoking Access and Deleting Local Data</h2>
+    <ol>
+      <li>Revoke Google access at <a href="https://myaccount.google.com/permissions">Google Account Permissions</a>.</li>
+      <li>Delete local credentials via <code>rclone config delete gdrive</code> or by removing <code>~/.config/rclone/rclone.conf</code>.</li>
+      <li>Delete local app settings by removing <code>~/.config/gdrive-sync-linux/</code>.</li>
+    </ol>
+
+    <h2>6. Contact</h2>
+    <p>For questions regarding privacy or this application, open an issue in the repository: <a href="https://github.com/JustRisu/gdrive-sync-linux">github.com/JustRisu/gdrive-sync-linux</a>.</p>
+
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="https://github.com/JustRisu/gdrive-sync-linux">Source Code on GitHub</a>
+    </nav>
+  </main>
+</body>
+</html>

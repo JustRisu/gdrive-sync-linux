@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DriveSync (gdrive-sync-linux)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fafafa;
+      --fg: #18181b;
+      --muted: #52525b;
+      --border: #e4e4e7;
+      --accent: #1a73e8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111113;
+        --fg: #f4f4f5;
+        --muted: #a1a1aa;
+        --border: #27272a;
+        --accent: #8ab4f8;
+      }
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 4rem 1.5rem;
+    }
+    h1 {
+      font-size: 2rem;
+      line-height: 1.2;
+      margin: 0 0 0.75rem;
+    }
+    h2 {
+      font-size: 1.15rem;
+      margin: 2rem 0 0.5rem;
+    }
+    p, li {
+      color: var(--muted);
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    nav {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>DriveSync (gdrive-sync-linux)</h1>
+    <p>A lightweight, native Google Drive synchronization client for Linux built with Tauri (Rust) and powered by <code>rclone</code>.</p>
+
+    <h2>Key Features</h2>
+    <ul>
+      <li>Per-folder sync modes: PC to Drive, Drive to PC, and bidirectional sync via <code>rclone bisync</code>.</li>
+      <li>Local-first architecture with zero telemetry and no third-party backend servers.</li>
+      <li>Native Linux system tray integration with background scheduling and mount safety checks.</li>
+    </ul>
+
+    <h2>Google Drive API Usage</h2>
+    <p>DriveSync connects directly from your local machine to the official Google Drive API via <code>rclone</code> to list folders, display storage quota, and synchronize the folders you configure.</p>
+
+    <nav>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="https://github.com/JustRisu/gdrive-sync-linux">Source Code on GitHub</a>
+    </nav>
+  </main>
+</body>
+</html>
